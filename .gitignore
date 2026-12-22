@@ -1,0 +1,11 @@
+# Las ROM y todo lo que se saca de ellas tienen derechos de autor: cada cual lo genera con las suyas.
+*.bin
+*.gen
+*.smd
+/out/
+/godot_game/title_mega.png
+
+.godot/
+*.import
+*.uid
+__pycache__/
