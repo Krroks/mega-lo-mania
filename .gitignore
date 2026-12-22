@@ -2,7 +2,12 @@
 *.bin
 *.gen
 *.smd
+*.zip
+*.adf
+*.st
+*.dim
 /out/
+/out_sistemas/
 /godot_game/title_mega.png
 
 .godot/
