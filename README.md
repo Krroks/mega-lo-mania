@@ -1,38 +1,42 @@
-# Mega lo Mania en Godot
+# Mega lo Mania in Godot
 
-Recreación jugable de **Mega lo Mania** / **Tyrants: Fight through Time** (Sensible Software, Mega Drive, 1992) en Godot 4.
-Las reglas, los menús, los gráficos y el sonido siguen a la ROM original, que se leyó desensamblada y ejecutándola en un emulador.
+**English** · [Español](README.es.md)
+
+A playable remake of **Mega lo Mania** / **Tyrants: Fight through Time** (Sensible Software, Mega Drive / Genesis, 1992) in Godot 4.
+The rules, menus, graphics and sound follow the original ROM, which was studied by disassembling it and running it in an emulator.
 
 | | |
 |---|---|
-| ![Portada de Mega lo Mania](docs/titulo_mega.png) | ![Portada de Tyrants](docs/titulo_tyrants.png) |
-| ![Elección de jugador](docs/jugador.png) | ![Elección de isla al atardecer](docs/islas.png) |
-| ![Batalla en un sector](docs/batalla.png) | ![Scarlet propone una alianza](docs/alianza.png) |
+| ![Mega lo Mania title screen](docs/titulo_mega.png) | ![Tyrants title screen](docs/titulo_tyrants.png) |
+| ![Player select](docs/jugador.png) | ![Choosing an island at sunset](docs/islas.png) |
+| ![Battle in a sector](docs/batalla.png) | ![Scarlet proposes an alliance](docs/alianza.png) |
 
-> **Este repositorio no incluye las ROM ni nada extraído de ellas.** Para jugar necesitas las tuyas.
+> **This repository does not include the ROMs or anything extracted from them.** You need your own to play.
 
-## Qué tiene
+## Features
 
-- La campaña entera: 28 islas en nueve épocas y la batalla final de Megalomania, contra uno a tres rivales.
-- Tiempo real a 320×224, con pausa y velocidad 1× o 2×.
-- Diseño y fabricación de armas, minas, laboratorios, alianzas y clausura de sectores.
-- La música, los efectos y las voces, con los rivales moviendo los labios al hablar, y prueba de sonido.
-- Ratón, teclado y mando de Xbox (este último, sin probar aún con un mando físico).
-- La portada cambia con la zona horaria del reloj: *Tyrants* en América y *Mega lo Mania* en el resto.
+- The full campaign: 28 islands, made up of nine epochs and the final Megalomania battle, against one to three rivals.
+- Real time at 320×224, with pause and 1× or 2× speed.
+- Weapon design and manufacture, mines, laboratories, alliances and sector closing.
+- The original music, effects and voices, with rivals moving their lips as they speak, plus a sound test.
+- Mouse, keyboard and Xbox controller (the controller has not been tried with real hardware yet).
+- The title screen depends on the clock's time zone: *Tyrants* in the Americas and *Mega lo Mania* everywhere else.
 
-## Cómo jugar
+The in-game text is in English. The code comments and [`ROM.md`](godot_game/ROM.md) are in Spanish.
 
-Hace falta [Godot 4.6](https://godotengine.org/download), Python 3 con `numpy` y `pillow`, y [ffmpeg](https://ffmpeg.org) con `libgme` en el PATH
-(sin él no se generan la música ni parte de los efectos).
+## How to play
 
-1. Copia estas dos ROM en la carpeta del repositorio, con estos nombres:
+You need [Godot 4.6](https://godotengine.org/download), Python 3 with `numpy` and `pillow`, and [ffmpeg](https://ffmpeg.org) with `libgme` on your PATH
+(without it, the music and some of the effects are not generated).
 
-   | Archivo | SHA-1 |
+1. Copy these two ROMs into the repository folder, with these names:
+
+   | File | SHA-1 |
    |---|---|
    | `Tyrants - Fight through Time (USA).bin` | `99ae974fccebfbf6f5a4738e953ad55181144a99` |
    | `Mega lo Mania (Japan).bin` | `66e391c69dfbe7329654550ebf4464b4f426c5a0` |
 
-2. Extrae los datos. Se guardan en `out/`, unos 100 MB:
+2. Extract the data. It goes into `out/` and takes about 100 MB:
 
    ```
    pip install numpy pillow
@@ -44,38 +48,38 @@ Hace falta [Godot 4.6](https://godotengine.org/download), Python 3 con `numpy` y
    python godot_game/title_mega.py
    ```
 
-3. Arranca el juego:
+3. Start the game:
 
    ```
    godot --path godot_game
    ```
 
-## Controles
+## Controls
 
-| Acción | Ratón y teclado | Mando |
+| Action | Mouse and keyboard | Controller |
 |---|---|---|
-| Mover el cursor | Ratón | Stick izquierdo; la cruceta salta de icono en icono |
-| Elegir o sumar | Botón izquierdo | A |
-| Restar | Botón derecho | X |
-| Volver al panel principal | Esc | B |
-| Pausa | Espacio | Start |
-| Velocidad 1× / 2× | V | Y |
-| Ayuda de los iconos | H | Back |
+| Move the cursor | Mouse | Left stick; the d-pad jumps from icon to icon |
+| Select or add | Left button | A |
+| Subtract | Right button | X |
+| Back to the main panel | Esc | B |
+| Pause | Space | Start |
+| 1× / 2× speed | V | Y |
+| Icon help | H | Back |
 
-## Qué hay en cada carpeta
+## What is in each folder
 
-- [`godot_game/`](godot_game): el juego. `sim.gd` lleva las reglas; `main.gd`, las pantallas; `sound.gd`, el sonido.
-- [`godot_game/ROM.md`](godot_game/ROM.md): qué hace la ROM, con sus direcciones, y en qué se aparta el juego de ella.
-- [`godot_viewer/`](godot_viewer): visor de los datos extraídos. El juego usa su código para leerlos.
-- `*.py`: los extractores de la ROM.
+- [`godot_game/`](godot_game): the game. `sim.gd` holds the rules, `main.gd` the screens and `sound.gd` the sound.
+- [`godot_game/ROM.md`](godot_game/ROM.md): what the ROM does, with addresses, and where the game differs from it (in Spanish).
+- [`godot_viewer/`](godot_viewer): a viewer for the extracted data. The game uses its code to read that data.
+- `*.py`: the ROM extractors.
 
-Pruebas automáticas, con los datos ya extraídos:
+Automated tests, once the data has been extracted:
 
 ```
 godot --headless --path godot_game --script selftest.gd
 ```
 
-## Aviso
+## Disclaimer
 
-Proyecto de aficionado, sin relación con los titulares. *Mega lo Mania*, *Tyrants* y sus gráficos, música y voces pertenecen a sus dueños;
-las capturas se muestran solo para enseñar el proyecto.
+This is a fan project, not affiliated with the rights holders. *Mega lo Mania*, *Tyrants* and their graphics, music and voices belong to their owners;
+the screenshots are only here to show the project.
