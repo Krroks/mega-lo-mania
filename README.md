@@ -22,7 +22,7 @@ The rules, menus, graphics and sound follow the original ROM, which was studied 
 - Mouse, keyboard and Xbox controller (the controller has not been tried with real hardware yet).
 - The title screen depends on the clock's time zone: *Tyrants* in the Americas and *Mega lo Mania* everywhere else.
 
-The in-game text is in English. The code comments and [`ROM.md`](godot_game/ROM.md) are in Spanish.
+The in-game text is in English. The code comments are in Spanish.
 
 ## How to play
 
@@ -69,7 +69,7 @@ You need [Godot 4.6](https://godotengine.org/download), Python 3 with `numpy` an
 ## What is in each folder
 
 - [`godot_game/`](godot_game): the game. `sim.gd` holds the rules, `main.gd` the screens and `sound.gd` the sound.
-- [`godot_game/ROM.md`](godot_game/ROM.md): what the ROM does, with addresses, and where the game differs from it (in Spanish).
+- [`godot_game/ROM.md`](godot_game/ROM.md): what the ROM does, with addresses, and where the game differs from it.
 - [`godot_viewer/`](godot_viewer): a viewer for the extracted data. The game uses its code to read that data.
 - `*.py`: the ROM extractors.
 

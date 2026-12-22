@@ -67,7 +67,7 @@ Hace falta [Godot 4.6](https://godotengine.org/download), Python 3 con `numpy` y
 ## Qué hay en cada carpeta
 
 - [`godot_game/`](godot_game): el juego. `sim.gd` lleva las reglas; `main.gd`, las pantallas; `sound.gd`, el sonido.
-- [`godot_game/ROM.md`](godot_game/ROM.md): qué hace la ROM, con sus direcciones, y en qué se aparta el juego de ella.
+- [`godot_game/ROM.es.md`](godot_game/ROM.es.md): qué hace la ROM, con sus direcciones, y en qué se aparta el juego de ella.
 - [`godot_viewer/`](godot_viewer): visor de los datos extraídos. El juego usa su código para leerlos.
 - `*.py`: los extractores de la ROM.
 
