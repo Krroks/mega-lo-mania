@@ -38,6 +38,8 @@ Taken from `Tyrants - Fight through Time (USA).bin` by reading the disassembly a
 - By land you can reach whatever borders a chain of your own or allied sectors; from the biplane on, anywhere (`0x6EAA`, `0xD428`).
 - Leaving a sector with enemies in it costs the player between 10 and 50 % of the troops, and the rivals between 5 and 10 % (`0xC0FE`).
 - The nuke takes a countdown and then devastates the sector; the nuke defence stops it and may send it back (`0xC1C2`).
+- **Shields in the corner** (`0x6698`): one slot per living player and one shield per alliance. If anyone in the alliance has soldiers in
+  the sector, their numbers replace the shield. The slot freed by an alliance holds a black shield, used to break your own.
 - Alliances: at least two sides must remain. If only allies are left, the alliance breaks (`0x884E`, `0x6634`).
 - The rivals follow the AI at `0x80E8`, with the ROM's four personalities and its random number generator (`0x5ED0`).
 
@@ -56,17 +58,23 @@ Taken from `Tyrants - Fight through Time (USA).bin` by reading the disassembly a
 - The second word of each icon's descriptor holds its `gfx/sprites` id.
 - Panels (`0xFF1560`): 0 main, 1 works, 2 stocks, 3 design, 4 factory, 5 shields, 6 defences, 7 army, 8 plans,
   9 a single plan, 15 pause. The help texts are the ROM's own.
-- B adds or selects (left button), C subtracts (right), A goes back to the main panel (Escape or A), START is pause (space).
+- B adds or selects (left button), C subtracts (right), START is pause (space).
+- A (also on the keyboard) takes the cursor from the map to the menu, then to the current sector on the minimap, the runner and back to the
+  map (`0x136E4`).
+- Troops are picked up by clicking anywhere on the sector map or on its minimap square (`0x1423E`); the army details show by themselves
+  while the cursor is over the map (`0x6842`).
 - With the d-pad the cursor jumps to the nearest icon within 32° of that direction or, if there is none, within 59° (`0x13D46`). During
   play the eight points 40 pixels away also count. The jump slows down just as in the ROM.
+- With nothing in hand, clicking a weapon installed on a building returns it to the tower, whichever panel is open (`0xE8B0`).
 
 | Xbox controller | Does | Mega Drive |
 |---|---|---|
 | D-pad | jump from icon to icon | d-pad |
 | Left stick | move the cursor freely | does not exist |
 | A | select or add; repeats while held | B |
-| X | subtract; repeats while held | C |
-| B | back to the main panel | A |
+| B | subtract; repeats while held | C |
+| X | jump between map, menu, minimap and runner | A |
+| LB | back to the main panel (Escape) | does not exist |
 | Menu (Start) | pause; outside play, same as A | START |
 | Y | 1× or 2× speed | runner icon |
 | View (Back) | turn the help on or off | options menu |
@@ -141,6 +149,9 @@ in the ROMs each region has its own. `title_mega.png` comes from `Mega lo Mania 
 - **Saving**: the ROM gives a password; here a file is written.
 - **New game**: it is not in the ROM's options; here it sits below LOAD and SAVE.
 - **Time left** on works and designs: in seconds. The unit the ROM shows has not been verified.
+- **D-pad**: in the ROM the free points compete with the icons. Here they only count when there is nothing to click in that direction, because
+  the stick is there for moving freely. It does not stop at empty defence ports either.
+- **Picking up troops**: in the ROM the order expires after a while and the bottom 20 pixels of the map do not respond. Here it does not expire and the whole map works.
 - **Troops on the map**: up to about 16 figures. Their walking, the shots and the explosions are only visual.
 - **No capture to compare them with**: the works panel, the factory quantity, the shutdown icon, the yes/no of the
   alliances, devastated or shut-down sectors on the minimap, and the ending. They use the ROM's sprites, placed by eye.

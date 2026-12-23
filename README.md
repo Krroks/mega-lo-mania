@@ -54,14 +54,30 @@ You need [Godot 4.6](https://godotengine.org/download), Python 3 with `numpy` an
    godot --path godot_game
    ```
 
+### Optional: the best graphics and sound of each version
+
+The game can replace the Mega Drive assets with better ones: the 256-colour DOS graphics, the FM Towns voices and the Amiga recorded effects and music.
+Put `Mega-Lo-Mania_Amiga_EN.zip`, `Mega-Lo-Mania_DOS_EN-FR-DE.zip` and `Mega-Lo-Mania_FM-Towns_JA.zip` in the repository folder, install [Rust](https://rustup.rs) (`rustc` compiles the sound chip emulators) and run:
+
+   ```
+   python sistemas/amiga.py
+   python sistemas/dos.py
+   python sistemas/towns.py
+   python sistemas/juego.py
+   ```
+
+The result goes into `out_sistemas/juego/` and the game picks it up on its own. Delete that folder to go back to the Mega Drive version.
+These are always the Mega Drive ones: the soldiers, the spheres of the last epoch, the missiles guarding a building, the icons, the *Tyrants* logo, the island music and the few effects with no known counterpart.
+
 ## Controls
 
 | Action | Mouse and keyboard | Controller |
 |---|---|---|
 | Move the cursor | Mouse | Left stick; the d-pad jumps from icon to icon |
 | Select or add | Left button | A |
-| Subtract | Right button | X |
-| Back to the main panel | Esc | B |
+| Subtract | Right button | B |
+| Jump between map, menu, minimap and speed icon | A | X |
+| Back to the main panel | Esc | LB |
 | Pause | Space | Start |
 | 1× / 2× speed | V | Y |
 | Icon help | H | Back |
@@ -72,6 +88,7 @@ You need [Godot 4.6](https://godotengine.org/download), Python 3 with `numpy` an
 - [`godot_game/ROM.md`](godot_game/ROM.md): what the ROM does, with addresses, and where the game differs from it.
 - [`godot_viewer/`](godot_viewer): a viewer for the extracted data. The game uses its code to read that data.
 - `*.py`: the ROM extractors.
+- [`sistemas/`](sistemas): the extractors for the Amiga, Atari ST, DOS, FM Towns and X68000 versions.
 
 Automated tests, once the data has been extracted:
 

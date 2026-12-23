@@ -52,14 +52,30 @@ Hace falta [Godot 4.6](https://godotengine.org/download), Python 3 con `numpy` y
    godot --path godot_game
    ```
 
+### Opcional: los mejores gráficos y sonidos de cada versión
+
+El juego puede cambiar lo de Mega Drive por algo mejor: los gráficos de 256 colores de DOS, las voces de FM Towns y los efectos grabados y la música de Amiga.
+Deja `Mega-Lo-Mania_Amiga_EN.zip`, `Mega-Lo-Mania_DOS_EN-FR-DE.zip` y `Mega-Lo-Mania_FM-Towns_JA.zip` en la carpeta del repositorio, instala [Rust](https://rustup.rs) (`rustc` compila los emuladores de los chips de sonido) y ejecuta:
+
+   ```
+   python sistemas/amiga.py
+   python sistemas/dos.py
+   python sistemas/towns.py
+   python sistemas/juego.py
+   ```
+
+El resultado queda en `out_sistemas/juego/` y el juego lo usa solo. Si borras esa carpeta, vuelve la versión de Mega Drive.
+Siempre son de Mega Drive los soldados, las esferas de la última época, los misiles que defienden un edificio, los iconos, el logo de *Tyrants*, la música de las islas y los pocos efectos sin equivalente conocido.
+
 ## Controles
 
 | Acción | Ratón y teclado | Mando |
 |---|---|---|
 | Mover el cursor | Ratón | Stick izquierdo; la cruceta salta de icono en icono |
 | Elegir o sumar | Botón izquierdo | A |
-| Restar | Botón derecho | X |
-| Volver al panel principal | Esc | B |
+| Restar | Botón derecho | B |
+| Saltar entre mapa, menú, minimapa e icono de velocidad | A | X |
+| Volver al panel principal | Esc | LB |
 | Pausa | Espacio | Start |
 | Velocidad 1× / 2× | V | Y |
 | Ayuda de los iconos | H | Back |
@@ -70,6 +86,7 @@ Hace falta [Godot 4.6](https://godotengine.org/download), Python 3 con `numpy` y
 - [`godot_game/ROM.es.md`](godot_game/ROM.es.md): qué hace la ROM, con sus direcciones, y en qué se aparta el juego de ella.
 - [`godot_viewer/`](godot_viewer): visor de los datos extraídos. El juego usa su código para leerlos.
 - `*.py`: los extractores de la ROM.
+- [`sistemas/`](sistemas): los extractores de las versiones de Amiga, Atari ST, DOS, FM Towns y X68000.
 
 Pruebas automáticas, con los datos ya extraídos:
 

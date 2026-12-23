@@ -24,7 +24,7 @@ BUILDINGS_VGA, TEAMS_VGA = 0x127D7, 0x129B7                        # 0xDFD6 (una
 VGA_PALETTES = {
     "MELECT": [("", SELECT_VGA)], "MTARFLD": [("", STARFIELD_VGA)], "MUNRISE": [("", SUNRISE_VGA)],
     "MCONS": [("", GAME)] + [(f"_cara{i + 1}", FACES_VGA + 48 * i) for i in range(4)],
-    "MORDER": [("", GAME)], "MEATURES": [("", FEATURES_VGA)],
+    "MORDER": [("", GAME)], "MEATURES": [("", FEATURES_VGA), ("_bordes", STARFIELD_VGA)],   # bordes del sector: 0x111DE
     "MMALLMAP": [(f"_terreno{i}", TERRAIN_VGA + 48 * i) for i in range(7)],
     "MTSLABS": [(f"_terreno{i}", SLABS_VGA + 48 * i) for i in range(7)],
     "MRMIES": [("", GAME)] + [(f"_equipo{i + 1}", TEAMS_VGA + 48 * i) for i in range(4)],

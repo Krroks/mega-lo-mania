@@ -270,6 +270,7 @@ func _hints(hint: String) -> Array:
 
 ## Pulsa como lo haría el ratón: en un punto donde de verdad responda ese elemento.
 func _use(hint: String, right := false, which := 0) -> void:
+	game.pointer = Vector2(4, 210)   # sobre el mapa grande, el detalle de ejércitos taparía el minimapa
 	game.rebuild()
 	var found := _hints(hint)
 	if found.size() <= which:
@@ -450,9 +451,29 @@ func _check_campaign() -> void:
 	_expect(rival.size(0) == 59, "el ejército no marcha")
 	_use("view this sector", false, 0)
 	_expect(game.here == rival, "no se ve el sector atacado")
-	_use("view details of armies")
+	game.pointer = Vector2(200, 120)
+	game.rebuild()
+	_expect(_hints("view this sector").is_empty(), "con el cursor en el mapa no sale el detalle de ejércitos")
 	_check_cross("detalle de ejércitos")
-	_use("view map")
+	# Las tropas se recogen desde cualquier punto del mapa y desde la casilla actual, y otro clic ahí las suelta.
+	for at in [Vector2(100, 28), Vector2(200, 210), game._cell_at(rival.cell) + Vector2(8, 8)]:
+		for taken in [true, false]:
+			game.pointer = at
+			game.rebuild()
+			game.click(at)
+			_expect((game.carried.get("what") == "troops") == taken, "clic en %s: tropas en la mano %s" % [at, not taken])
+	_expect(rival.size(0) == 59, "coger y soltar cambia el ejército")
+	# Con una bomba en la mano o en pausa, el mapa no recoge nada.
+	game.army[Sim.NUKE] = 1
+	game.rebuild()
+	game.click(Vector2(200, 120))
+	_expect(game.army[Sim.NUKE] == 1 and not game.carried, "un clic en el mapa suelta la bomba")
+	game.army[Sim.NUKE] = 0
+	game._go(game.Page.PAUSE)
+	game.rebuild()
+	game.click(Vector2(200, 120))
+	_expect(game.panel == game.Page.PAUSE and not game.carried, "un clic en el mapa quita la pausa")
+	game._go(game.Page.MAIN)
 	for i in 400:
 		if game.screen == game.Screen.PLAY:
 			game.step(30)
@@ -498,7 +519,7 @@ func _check_withdrawal() -> void:
 	sim.join(from, 3, army)
 	game.view(from)
 	game.step(6)
-	_use("remove army from sector")
+	_use("withdraw army from sector" if sim.has_enemies(from, 3) else "remove army from sector")
 	game.step(6)
 	_expect(game.carried.get("what") == "troops", "el ejército recogido en un sector ajeno se suelta solo")
 	_use("place army in this sector", false, sim.sectors.find(to))
@@ -552,9 +573,9 @@ func _check_orders() -> void:
 	_use("install current weapon")
 	_expect(here.defences.any(func(slots): return Sim.NUKE in slots), "defensa sin instalar")
 	game.carried = {}
-	_use("return building weapon")
-	_expect(not here.defences.any(func(slots): return Sim.NUKE in slots), "la defensa no vuelve")
 	_use("return to sector control")
+	_use("return building weapon")   # vale con cualquier panel
+	_expect(not here.defences.any(func(slots): return Sim.NUKE in slots), "la defensa no vuelve")
 	_use("view army weapon stocks")
 	_use("add a nuke")
 	var target: Sim.Sector = sim.sectors.filter(func(s): return s != here and s.owner != Sim.NONE)[0]
@@ -562,6 +583,18 @@ func _check_orders() -> void:
 	_expect(_hints("send nuke to this sector").size() == 4, "la bomba no se puede mandar")
 	_use("send nuke to this sector", false, index)
 	_expect(target.nuke > 0 and Sim.total(game.army) == 0, "bomba sin lanzar")
+	# Con soldados en el sector, la cifra ocupa el sitio del escudo; sin ellos, vuelve.
+	var armies: Array = here.armies.duplicate(true)
+	for busy in [true, false]:
+		for team in 4:
+			here.armies[team] = sim.empty_army()
+			here.armies[team][1] = 12 if busy and team == 1 else 0
+		game.rebuild()
+		for team in 4:
+			var drawn: bool = game.items.any(func(item): return item.parts.any(func(p): return p[0] == game._icon(game.ALLIANCES[(1 << team) - 1])))
+			_expect(drawn == (sim.is_alive(team) and not (busy and team == 1)), "escudo %d con soldados %s: %s" % [team, busy, drawn])
+	here.armies.assign(armies)
+	game.rebuild()
 	# Alianza pedida y propuesta recibida.
 	_use("request alliance with")
 	sim.proposal = {"from": 0, "to": 3, "pending": 8}
@@ -569,6 +602,8 @@ func _check_orders() -> void:
 	_check_cross("propuesta")
 	_press(Vector2(26, 84))
 	_expect(sim.allied(0, 3), "decir que sí no forma la alianza")
+	game.rebuild()
+	_expect(game.items.any(func(item): return item.parts.any(func(p): return p[0] == game._icon(game.NO_ALLIANCE))), "la alianza no deja su hueco")
 	_use("break current alliance")
 	_expect(not sim.allied(0, 3), "la alianza no se rompe")
 	# Clausura en dos pasos.
@@ -690,7 +725,7 @@ func _check_sound() -> void:
 	var sound: Node = game.sound
 	for kind in sound._files:
 		for id in sound._files[kind]:
-			_expect(sound.stream(kind, id) != null and sound.stream(kind, id).get_length() > 0.1, "%s %x no se puede oír" % [kind, id])
+			_expect(sound.stream(kind, id) != null and sound.stream(kind, id).get_length() > (0.5 if kind == "effects" else 0.05), "%s %x no se puede oír" % [kind, id])
 	var used: Array = game.FIRE + [game.BLAST_SOUNDS, game.SCREAMS, game.FALLS, game.HAMMERS, game.ENGINES.values(), [0x66, 0x69, 0x6A, 0x74, 0x76]]
 	for ids in used:
 		for id in ids:
@@ -699,7 +734,7 @@ func _check_sound() -> void:
 		for id in ids:
 			_expect(sound._files.effects.has(id), "no hay voz %x" % id)
 	var menu: AudioStreamWAV = sound.stream("songs", 0x77)
-	_expect(absf(menu.loop_begin / 44100.0 - 7.69) < 0.01 and menu.loop_end <= menu.data.size() / 4, "bucle de %d a %d" % [menu.loop_begin, menu.loop_end])
+	_expect(menu.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(menu.loop_begin / 44100.0 - (0.0 if game.best else 7.69)) < 0.01 and menu.loop_end <= menu.data.size() / 4, "bucle de %d a %d" % [menu.loop_begin, menu.loop_end])
 	game.set_process(true)
 	for case in [[game.Screen.TITLE, 0x77], [game.Screen.SUNSET, 0x8B], [game.Screen.OPTIONS, 0x8B], [game.Screen.PLAY, 0x48]]:
 		game.screen = case[0]
@@ -938,7 +973,7 @@ func _check_pad() -> void:
 	await _button(JOY_BUTTON_START)
 	game._go(game.Page.DESIGN)
 	game.rebuild()
-	# A mantenido suma, X resta y B vuelve.
+	# A mantenido suma, B resta y LB vuelve.
 	var at: Vector2 = _hints("change number of designers")[0].rect.get_center()
 	game.goal = at
 	game.pointer = at
@@ -950,10 +985,22 @@ func _check_pad() -> void:
 	men = game.here.research.men
 	await _wait(0.5)
 	_expect(game.here.research.men == men, "A sigue sumando después de soltarlo")
-	await _button(JOY_BUTTON_X)
-	_expect(game.here.research.men == men - 1, "X no resta")
 	await _button(JOY_BUTTON_B)
-	_expect(game.panel == game.Page.MAIN, "B no vuelve al panel principal")
+	_expect(game.here.research.men == men - 1, "B no resta")
+	await _button(JOY_BUTTON_LEFT_SHOULDER)
+	_expect(game.panel == game.Page.MAIN, "LB no vuelve al panel principal")
+	# X recorre el mapa, el menú, el sector actual del minimapa y el corredor.
+	game.goal = Vector2(200, 120)
+	game.pointer = game.goal
+	for hint in ["view army weapon stocks", "", "alter the passage", null]:
+		await _button(JOY_BUTTON_X)
+		var under: Dictionary = game.item_at(game.goal)
+		if hint == "":
+			_expect(Rect2(game._cell_at(game.here.cell), Vector2(16, 16)).has_point(game.goal), "X no va al sector actual: %s" % game.goal)
+		elif hint:
+			_expect(under.get("hint", "").begins_with(hint), "X lleva a %s en vez de a «%s»" % [game.goal, hint])
+		else:
+			_expect(game.goal == Vector2(208, 108), "X no vuelve al mapa: %s" % game.goal)
 	# Un toque de cruceta es un salto; mantenida, varios.
 	game.goal = Vector2(200, 120)
 	game.pointer = game.goal
@@ -968,6 +1015,11 @@ func _check_pad() -> void:
 		game.items.assign([{"rect": Rect2(case[0], Vector2(1, 1)), "hint": "x", "add": Callable()}])
 		_expect((game.next_stop(Vector2(60, 100), Vector2.RIGHT) == case[0]) == case[1], "salto hacia la derecha hasta %s" % case[0])
 	game.panel = game.Page.MAIN
+	# Un sitio pulsable gana a los puntos libres, aunque esté más lejos; el que ya se toca descentrado se centra.
+	for case in [[Vector2(160, 110), true], [Vector2(66, 100), true], [Vector2(63, 100), false]]:
+		game.items.assign([{"rect": Rect2(case[0] - Vector2(8, 8), Vector2(17, 17)), "hint": "x", "add": Callable()}])
+		_expect((game.next_stop(Vector2(60, 100), Vector2.RIGHT) == case[0]) == case[1], "la cruceta y el sitio de %s" % case[0])
+	game.rebuild()
 	# El stick se mueve suelto, tiene zona muerta y no se sale de la pantalla.
 	await _stick(0.15, 0.2)
 	await _wait(0.4)

@@ -38,6 +38,8 @@ Las direcciones `0x…` son de la ROM y `0xFF…` de la RAM. Las reglas están e
 - Por tierra se llega a lo contiguo a una cadena propia o aliada; desde el biplano, a cualquier sitio (`0x6EAA`, `0xD428`).
 - Irse de un sector con enemigos cuesta entre 10 y 50 % de la tropa al jugador, y entre 5 y 10 % a los rivales (`0xC0FE`).
 - La bomba tarda una cuenta atrás y arrasa el sector; la defensa nuclear la para y puede devolverla (`0xC1C2`).
+- **Escudos de la esquina** (`0x6698`): hay un hueco por jugador vivo y un escudo por alianza. Si alguno de la alianza tiene soldados en
+  el sector, sus cifras sustituyen al escudo. El hueco que deja una alianza lleva un escudo negro, que sirve para romper la propia.
 - Alianzas: tienen que quedar al menos dos bandos. Si solo quedan aliados, la alianza se rompe (`0x884E`, `0x6634`).
 - Los rivales siguen la IA de `0x80E8`, con las cuatro personalidades de la ROM y su generador de azar (`0x5ED0`).
 
@@ -56,17 +58,22 @@ Las direcciones `0x…` son de la ROM y `0xFF…` de la RAM. Las reglas están e
 - El descriptor de cada icono lleva en su segunda palabra el id de `gfx/sprites`.
 - Paneles (`0xFF1560`): 0 principal, 1 obras, 2 existencias, 3 diseño, 4 fábrica, 5 escudos, 6 defensas, 7 ejército, 8 planos,
   9 un plano, 15 pausa. Los textos de ayuda son los de la ROM.
-- B suma o elige (botón izquierdo), C resta (derecho), A vuelve al panel principal (Escape o A), START es la pausa (espacio).
+- B suma o elige (botón izquierdo), C resta (derecho), START es la pausa (espacio).
+- A (también en el teclado) lleva el cursor del mapa al menú, de ahí al sector actual del minimapa, al corredor y otra vez al mapa (`0x136E4`).
+- Las tropas se recogen pulsando en cualquier punto del mapa del sector o en su casilla del minimapa (`0x1423E`); el detalle de ejércitos sale
+  solo mientras el cursor está sobre el mapa (`0x6842`).
 - Con la cruceta el cursor salta al icono más cercano a menos de 32° de esa dirección o, si no hay, de 59° (`0x13D46`). En la
   partida valen también los ocho puntos a 40 píxeles. El salto frena igual que en la ROM.
+- Con la mano vacía, pulsar un arma instalada en un edificio la devuelve a la torre, sea cual sea el panel abierto (`0xE8B0`).
 
 | Mando de Xbox | Hace | Mega Drive |
 |---|---|---|
 | Cruceta | saltar de icono en icono | cruceta |
 | Stick izquierdo | mover el cursor libremente | no existe |
 | A | elegir o sumar; mantenido, sigue | B |
-| X | restar; mantenido, sigue | C |
-| B | volver al panel principal | A |
+| B | restar; mantenido, sigue | C |
+| X | saltar entre mapa, menú, minimapa y corredor | A |
+| LB | volver al panel principal (Escape) | no existe |
 | Menú (Start) | pausa; fuera de la partida, como A | START |
 | Y | velocidad 1× o 2× | icono del corredor |
 | Vista (Back) | poner o quitar la ayuda | menú de opciones |
@@ -141,6 +148,9 @@ en la ROM cada región lleva el suyo. `title_mega.png` sale de `Mega lo Mania (J
 - **Guardar**: la ROM da una clave; aquí se escribe un archivo.
 - **New game**: en las opciones de la ROM no está; aquí va debajo de LOAD y SAVE.
 - **Tiempo que falta** en obras y diseños: en segundos. La unidad que enseña la ROM no está comprobada.
+- **Cruceta**: en la ROM los puntos libres compiten con los iconos. Aquí solo cuentan si no hay nada que pulsar en esa dirección, porque para moverse
+  libremente está el stick. Tampoco para en los huecos de defensa vacíos.
+- **Recoger tropas**: en la ROM la orden caduca al rato y los 20 píxeles de abajo del mapa no responden. Aquí no caduca y vale todo el mapa.
 - **Tropas en el mapa**: hasta unas 16 figuras. Su paseo, los disparos y las explosiones son solo dibujo.
 - **Sin captura con que compararlos**: el panel de obras, la cantidad en la fábrica, el icono de clausura, el sí/no de las
   alianzas, los sectores arrasados o clausurados en el minimapa y el final. Usan los sprites de la ROM, colocados a ojo.

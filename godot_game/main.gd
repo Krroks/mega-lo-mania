@@ -8,6 +8,7 @@ enum Page {MAIN, WORKS, STOCKS, DESIGN, FACTORY, SHIELDS, DEFENCES, ARMY, PLANS,
 
 const Sim := preload("res://sim.gd")
 const Sound := preload("res://sound.gd")
+const TITLE_MEGA := "screens/title_mega.png"
 const ORIGIN := Vector2(96, 24)           # esquina del sector en pantalla, medida en la ROM
 const MAP_AT := Vector2(8, 20)            # imagen de la isla en la esquina
 const CELL_AT := Vector2(11, 23)
@@ -36,12 +37,14 @@ const PORTS: Array[Array] = [
 const SITES: Array[int] = [419, 421, 420, 422]
 const ICONS: Array[int] = [76, 409, 410, 411]
 const HEADERS: Array[int] = [156, 157, 158]
-const PAD_KEYS := {JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_START: KEY_SPACE, JOY_BUTTON_Y: KEY_V, JOY_BUTTON_BACK: KEY_H}
+const PAD_KEYS := {JOY_BUTTON_X: KEY_A, JOY_BUTTON_LEFT_SHOULDER: KEY_ESCAPE, JOY_BUTTON_START: KEY_SPACE, JOY_BUTTON_Y: KEY_V, JOY_BUTTON_BACK: KEY_H}
 const KINDS: Array[int] = [292, 280, 270]      # escudos 1 a 4, defensas y armas por nivel
 const ELEMENT := 250
 const MAN := 78                                # más el nivel del sector
 const BARE_MAN := 77
 const ALLIANCES: Array[int] = [171, 170, 177, 173, 176, 178, 180, 172, 174, 175, 182, 179, 181, 183]   # 0x633C, por bits de equipo
+const NO_ALLIANCE := 169
+const SHIELD_SIZE := Vector2(11, 14)
 const TIMES := 301
 const EQUALS := 302
 const CLOCK := 185                             # 12 posiciones de la aguja
@@ -52,7 +55,12 @@ const SHELF: Array[Vector2] = [Vector2(35, 25), Vector2(61, 25), Vector2(9, 53),
 # Objetos de gfx/objects.
 const HAND := 0
 const FACES: Array[int] = [1, 3, 2, 4]
+const MAP_AREA := Rect2(96, 20, 224, 196)     # la ROM corta a los 176 (0x1423E) y deja sin respuesta la franja de abajo
+const MAP_STOP := Vector2(208, 168)          # donde se para la cruceta si hay tropas (0x139F0)
 const FLAG := 111
+const FLAG_AT: Array[Vector2] = [Vector2(23, 12), Vector2(20, 12), Vector2(23, 8), Vector2(22, 12), Vector2(22, 13), Vector2(22, 12),
+	Vector2(20, 8), Vector2(21, 12), Vector2(19, 13), Vector2(21, 12)]   # por época, 0x17FC4 menos los 8 puntos que sube el sprite
+const CHIMNEY := Vector2(1, 9)     # la choza de Mega Drive la lleva y sube la bandera (0x1AE42); la de DOS, no
 const PELLET := 68
 const BLASTS: Array[int] = [67, 66, 65, 64]
 # Primer objeto de cada arma: 4 fotogramas de frente, 4 de espaldas, 4 a la derecha y 4 a la izquierda.
@@ -102,7 +110,6 @@ var used := 0                       # hombres destinados a esta isla
 var speed := 1
 var save_path := "user://campaign.dat"
 var help := true
-var details := false                # ejércitos en vez de minimapa
 var closing := false
 var army := Sim.empty_army()        # el que se está formando
 var carried := {}                   # {what: shield, defence o troops; level}
@@ -132,6 +139,9 @@ var auto_slow := true              # volver a 1x cuando atacan un sector propio
 var testing := {"sfx": 0, "music": 0, "speech": 0}
 var test_song := -1                # la elegida en la prueba de sonido
 var object_paths := {}
+var best_root: String               # lo que otro sistema tiene mejor que la Mega Drive, preparado por sistemas/juego.py
+var best := {}                      # rutas de out/ sustituidas; vacío si no se ha preparado: entonces todo es de Mega Drive
+var places := {}                    # sprite de borde del sector -> sitio de su sustituto
 var names: Array[Array] = [[], [], []]
 
 
@@ -143,6 +153,7 @@ func _ready() -> void:
 		return
 	for name in data.json["gfx/gfx"].objects:
 		object_paths.get_or_add(int(data.json["gfx/gfx"].objects[name].id), "gfx/objects/%s.png" % name)
+	_load_best(data.root.path_join("../out_sistemas/juego").simplify_path())
 	for font in ["large", "small", "digits_white", "digits_blue", "digits_orange", "digits_large_white"]:
 		var entry: Dictionary = data.json["fonts/fonts"][font]
 		glyphs[font] = {}
@@ -150,15 +161,39 @@ func _ready() -> void:
 			glyphs[font][entry.chars[i]] = int(entry.sprites[i])
 	for design in data.json["tables/recipes"].designs:
 		names[["shield", "defence", "offence"].find(design.kind)].append(design.name)
-	textures.mega = ImageTexture.create_from_image(Image.load_from_file("res://title_mega.png"))   # out/ solo trae el de Tyrants
+	textures.mega = _texture(TITLE_MEGA) if best.has(TITLE_MEGA) else ImageTexture.create_from_image(Image.load_from_file("res://title_mega.png"))   # out/ solo trae el de Tyrants
 	%View.draw.connect(_draw_screen)
 	%View.gui_input.connect(_on_input)
 	Input.joy_connection_changed.connect(func(_device, _connected): held = 0)   # al desenchufarlo no llega el botón soltado
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	sound = Sound.new(data)
+	sound = Sound.new(data, best_root)
 	add_child(sound)
 	new_campaign(3)
 	rebuild()
+
+
+## Sus imágenes llevan la ruta de la que sustituyen; las que cambian con el equipo, además, "_line" y la línea de paleta.
+func _load_best(folder: String) -> void:
+	best_root = folder
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("indice.json"))) if FileAccess.file_exists(folder.path_join("indice.json")) else null
+	if index == null:
+		return
+	for path in index.images:
+		data.images[path] = Image.load_from_file(folder.path_join(path))
+		best[path] = true
+	places = index.places
+
+
+func select_sector(value: Dictionary) -> void:
+	super(value)
+	for part in fixed:
+		if places.has(str(part.sprite)):
+			part.xy = _vector(places[str(part.sprite)])
+
+
+func map_texture(sprite: int) -> Texture2D:
+	var path := Data.sprite_path(sprite)
+	return _texture(path) if best.has(path) else super(sprite)
 
 
 func _process(delta: float) -> void:
@@ -189,6 +224,8 @@ func step(frames: int) -> void:
 	if _is_asked() and not asked:
 		sound.speak(JOIN_ME[sim.proposal.from], 2)
 	asked = _is_asked()
+	if carried.get("what") == "troops" and not here.size(sim.player):   # han muerto todos con la orden a medias
+		carried = {}
 	if here.owner != sim.player and panel not in [Page.MAIN, Page.PAUSE]:   # el sector se ha perdido con un panel abierto
 		_go(Page.MAIN)
 	_animate(frames / 60.0)
@@ -341,7 +378,6 @@ func load_campaign() -> void:
 func view(sector: Sim.Sector) -> void:
 	_go(Page.MAIN)
 	here = sector
-	details = false
 	crowd.clear()
 	shots.clear()
 	engine_wait = 0
@@ -395,15 +431,30 @@ func deploy(to: Sim.Sector) -> void:
 func _use_cell(to: Sim.Sector) -> void:
 	if Sim.total(army):
 		deploy(to)
-	elif carried.get("what") == "troops" and to != here:
+	elif to == here:
+		_go(Page.MAIN) if carried else _pick_up()
+	elif carried.get("what") == "troops":
 		if sim.march(here, to, sim.player):
 			_go(Page.MAIN)
 		else:
 			_say("cannot go there")
-	elif to == here:
-		details = not details and range(4).any(func(t): return here.size(t) > 0)
 	else:
 		view(to)
+
+
+## Con la mano vacía; si no, recoger soltaría lo que se lleva, hasta una bomba.
+func _can_pick() -> bool:
+	return here.size(sim.player) > 0 and _hand_empty()
+
+
+func _hand_empty() -> bool:
+	return not carried and not Sim.total(army) and panel != Page.PAUSE
+
+
+func _pick_up() -> void:
+	if _can_pick():
+		_go(Page.MAIN)
+		carried = {"what": "troops"}
 
 
 func _use_port(building: int, slot: int) -> void:
@@ -551,7 +602,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pad = event.device
 		if event.button_index == JOY_BUTTON_A or (event.button_index == JOY_BUTTON_START and (screen != Screen.PLAY or not event.pressed)):   # soltar cuenta siempre
 			_hold(MOUSE_BUTTON_LEFT, event.pressed)
-		elif event.button_index == JOY_BUTTON_X:
+		elif event.button_index == JOY_BUTTON_B:
 			_hold(MOUSE_BUTTON_RIGHT, event.pressed)
 		elif event.pressed:
 			_command(PAD_KEYS.get(event.button_index, KEY_NONE))
@@ -586,31 +637,47 @@ func _move_pad(delta: float) -> void:
 	pointer = goal if pointer.distance_to(goal) < 0.5 else pointer.lerp(goal, 1 - exp(-15.5 * delta))   # la frenada medida en la ROM
 
 
-## Adónde salta la cruceta (0x13D46): lo más cercano a menos de 32° de esa dirección o, si no hay nada, de 59°.
+## Adónde salta la cruceta (0x13D46): el sitio pulsable más cercano a menos de 32° de esa dirección; si no hay, un punto libre, y si no, lo que esté a menos de 59°.
+## Lo que está a 4 píxeles o menos no cuenta: gastaría una pulsación en un salto que no se ve.
 func next_stop(from: Vector2, direction: Vector2) -> Vector2:
 	var stops: Array[Vector2] = []
 	for item in items:
-		if (item.add.is_valid() or item.hint) and not item.get("number") and not item.rect.has_point(from):
-			stops.append(item.rect.get_center().floor())
+		if (item.add.is_valid() or item.hint) and not item.get("number"):
+			stops.append(MAP_STOP if item.rect == MAP_AREA else item.rect.get_center().floor())
+	var places := stops.duplicate()   # la ROM no los prefiere a los puntos libres; aquí para moverse libre está el stick
 	if screen == Screen.PLAY and panel != Page.PAUSE:   # en la partida valen además los ocho puntos a 40 píxeles
 		for x in [-40, 0, 40]:
 			for y in [-40, 0, 40]:
 				if (x or y) and Rect2(0, 0, 310, 218).has_point(from + Vector2(x, y)):
 					stops.append(from + Vector2(x, y))
-	for limit in [32, 59]:
+	for pass_ in [[places, 32], [stops, 32], [stops, 59]]:
 		var best := from
-		for stop in stops:
-			if absf(direction.angle_to(stop - from)) < deg_to_rad(limit) and (best == from or from.distance_to(stop) < from.distance_to(best)):
+		for stop in pass_[0]:
+			if from.distance_to(stop) > 4 and absf(direction.angle_to(stop - from)) < deg_to_rad(pass_[1]) and (best == from or from.distance_to(stop) < from.distance_to(best)):
 				best = stop
 		if best != from:
 			return best
 	return from
 
 
+## El botón A de Mega Drive lleva el cursor del mapa al menú, de ahí al sector actual del minimapa, al corredor y otra vez al mapa (0x136E4).
+func _next_zone() -> void:
+	if Rect2(78, 20, 15, 17).has_point(goal):
+		goal = Vector2(208, 108)
+	elif MAP_AREA.has_point(goal):
+		goal = Vector2(79, 117) if panel == Page.MAIN and item_at(Vector2(79, 117)) else Vector2(44, 99)
+	elif goal.y > 91:
+		goal = _cell_at(here.cell) + Vector2(7, 7)
+	else:
+		goal = Vector2(85, 28)
+	hovering = 0
+
+
 func _command(key: Key) -> void:
 	match key:
 		KEY_SPACE, KEY_ENTER when screen == Screen.PLAY: _go(Page.MAIN if panel == Page.PAUSE else Page.PAUSE)
-		KEY_ESCAPE, KEY_A when screen == Screen.PLAY: _go(Page.MAIN)
+		KEY_ESCAPE when screen == Screen.PLAY: _go(Page.MAIN)
+		KEY_A when screen == Screen.PLAY and panel != Page.PAUSE: _next_zone()
 		KEY_V: speed = 3 - speed
 		KEY_H: help = not help
 	rebuild()
@@ -640,6 +707,9 @@ func _icon(sprite: int) -> Texture2D:
 
 
 func object_texture(id: int, line: int) -> Texture2D:
+	for path in [object_paths[id].trim_suffix(".png") + "_line%d.png" % line, object_paths[id]]:
+		if best.has(path):
+			return _texture(path)
 	var key := "%d/%d" % [id, line]
 	if not textures.has(key):
 		textures[key] = ImageTexture.create_from_image(data.recolored(object_paths[id], line))
@@ -648,6 +718,8 @@ func object_texture(id: int, line: int) -> Texture2D:
 
 func _mouth_texture(sprite: int, line: int) -> Texture2D:
 	var key := "mouth%d" % sprite
+	if best.has(Data.sprite_path(sprite)):
+		textures[key] = _texture(Data.sprite_path(sprite))
 	if not textures.has(key):
 		textures[key] = ImageTexture.create_from_image(data.recolored(Data.sprite_path(sprite), line))
 	return textures[key]
@@ -919,16 +991,14 @@ func _build_play() -> void:
 
 ## Lo que se puede pulsar en el mapa del sector: tropas, suelo, edificios y huecos de defensa.
 func _build_ground() -> void:
-	var ground := Rect2(ORIGIN + GROUND_ORIGIN, GROUND_SIZE)
+	var ground := MAP_AREA
 	var what: String = carried.get("what", "")
 	if Sim.total(army) and not army[Sim.NUKE]:
 		_add([], ground, "place army in this sector", deploy.bind(here))
 	elif what == "troops":
 		_add([], ground, "", _go.bind(Page.MAIN))
-	elif here.size(sim.player):
-		for figure in crowd:
-			if figure.team == sim.player:
-				_add([], Rect2(figure.at + ORIGIN - Vector2(8, 18), Vector2(16, 20)), "remove army from sector", func(): _go(Page.MAIN); carried = {"what": "troops"})
+	elif _can_pick():   # en cualquier punto del mapa (0x1423E)
+		_add([], ground, _pick_hint(), _pick_up)
 	if here.owner != sim.player:
 		return
 	for marker in markers:
@@ -940,12 +1010,16 @@ func _build_ground() -> void:
 			_add([], rect, "repair this building", _use_shield.bind(building))
 		elif building == Sim.TOWER and (what == "troops" or Sim.total(army)):
 			_add([], rect, "return army to tower", _recall if what == "troops" else _go.bind(Page.MAIN))
-		elif panel == Page.DEFENCES:
+		elif what == "defence" or _hand_empty():   # con cualquier panel abierto (0xE8B0)
 			for slot in Sim.SLOTS[building]:
 				var full: bool = here.defences[building][slot] >= 0
 				if what == "defence" or full:
 					var hint := "return building weapon\nto tower" if what != "defence" else "replace current weapon" if full else "install current weapon"
 					_add([], Rect2(_port(marker, building, slot) + ORIGIN - Vector2(8, 14), Vector2(16, 16)), hint, _use_port.bind(building, slot))
+
+
+func _pick_hint() -> String:
+	return "withdraw army from sector" if sim.has_enemies(here, sim.player) else "remove army from sector"
 
 
 func _port(marker: Dictionary, building: int, slot: int) -> Vector2:
@@ -976,15 +1050,17 @@ func _build_corner() -> void:
 			_show(_icon(397), Vector2(26, 84), "", sim.answer.bind(true))
 			_show(_icon(398), Vector2(60, 84), "", sim.answer.bind(false))
 		return
-	if details:
-		var x := 11
+	if panel != Page.PAUSE and not carried and not Sim.total(army) and MAP_AREA.has_point(pointer) and range(4).any(func(t): return here.size(t) > 0):   # 0x6842
+		var x := 14
+		var rows := _alliances()
 		for weapon in [Sim.UNARMED] + range(sim.epoch, sim.top + 1):
-			_show(_icon(BARE_MAN if weapon == Sim.UNARMED else KINDS[Sim.OFFENCE] + weapon), Vector2(x + 7, 28))
-			for team in 4:
-				if here.armies[team][weapon]:
-					_add(_tinted(here.armies[team][weapon], Vector2(x + 1, 40 + 12 * team), team), Rect2())
+			_show(_icon(BARE_MAN if weapon == Sim.UNARMED else KINDS[Sim.OFFENCE] + weapon), Vector2(x, 28))
+			for row in rows.size():   # una fila por alianza (0xDED6)
+				var teams := range(4).filter(func(t): return rows[row] >> t & 1 and here.size(t))
+				for i in teams.size():
+					if here.armies[teams[i]][weapon]:
+						_add(_tinted(here.armies[teams[i]][weapon], Vector2(x, 36 + 15 * row + [0, -3, -7][teams.size() - 1] + 7 * i), teams[i]), Rect2())
 			x += 14
-		_add([], Rect2(CELL_AT, Vector2(66, 66)), "view map", func(): details = false)
 		return
 	_add([[_texture(Data.island_path(island)), MAP_AT]], Rect2())
 	for sector in sim.sectors:
@@ -1009,37 +1085,55 @@ func _build_corner() -> void:
 		elif Sim.total(army) or (carried.get("what") == "troops" and sector != here):
 			hint = "place army in this sector"
 		elif sector == here:
-			hint = "view details of armies\nin current sector" if range(4).any(func(t): return here.size(t) > 0) else ""
+			hint = _pick_hint() if _can_pick() else ""
 		_add(parts, Rect2(at, Vector2(16, 16)), hint + _warning(sector.info), _use_cell.bind(sector))
 
 
-## Cifras pequeñas del color de cada equipo.
+## Cifras pequeñas del color de cada equipo, centradas en x.
 func _tinted(value: int, corner: Vector2, team: int) -> Array:
 	var parts := []
+	corner.x -= (str(value).length() * 4 - 1) / 2
 	for digit in str(value):
 		parts.append([_icon([399, 447, 457, 467][team] + int(digit)), corner])
-		corner.x += 5
+		corner.x += 4
 	return parts
+
+
+func _alliances() -> Array:
+	var groups := []
+	for team in 4:
+		if sim.is_alive(team) and sim.allies[team] & sim.alive not in groups:
+			groups.append(sim.allies[team] & sim.alive)
+	return groups
 
 
 func _build_shields() -> void:
 	_show(_icon(153 if speed == 1 else 155), Vector2(86, 28), "alter the passage\nof time", func(): speed = 2, func(): speed = 1)
-	var y := 45
-	for team in 4:
-		if not sim.is_alive(team):
-			continue
+	# Un hueco por jugador vivo y un escudo por alianza. Con soldados suyos en el sector, sus cifras lo sustituyen (0x6698).
+	var alliances := _alliances()
+	var at := Vector2(80, 37)
+	for slot in range(4).filter(sim.is_alive).size():
 		var hint := ""
 		var action := Callable()
-		if team == sim.player and sim.has_allies(team):
-			hint = "break current alliance"
-			action = sim.break_alliance.bind(team)
-		elif not sim.allied(team, sim.player):
-			hint = "request alliance with\n" + TEAM_NAMES[team]
-			action = _ask.bind(team)
-		_show(_icon(ALLIANCES[sim.allies[team] - 1]), Vector2(88, y), hint, action)
-		if here.size(team):
-			_add(_tinted(here.size(team), Vector2(80, y + 4), team), Rect2())
-		y += 15
+		if slot >= alliances.size():       # el hueco que deja una alianza sirve para romper la propia
+			if sim.has_allies(sim.player):
+				hint = "break current alliance"
+				action = sim.break_alliance.bind(sim.player)
+			_add([[_icon(NO_ALLIANCE), at]], Rect2(at, SHIELD_SIZE), hint, action)
+		else:
+			var teams := range(4).filter(func(t): return alliances[slot] >> t & 1)
+			if sim.player not in teams:
+				hint = "request alliance with\n" + TEAM_NAMES[teams[0]]
+				action = _ask.bind(teams[0])
+			var parts := [[_icon(ALLIANCES[alliances[slot] - 1]), at]]
+			if teams.any(func(t): return here.size(t) > 0):
+				parts = []
+				var top: float = at.y + [3, 0, -4][teams.size() - 1]      # 0x6394
+				for team in teams:
+					parts += _tinted(here.size(team), Vector2(at.x + 4, top), team)
+					top += 7
+			_add(parts, Rect2(at, SHIELD_SIZE), hint, action)
+		at.y += 15
 
 
 func _build_date() -> void:
@@ -1480,6 +1574,11 @@ func _draw_sector() -> void:
 	view.draw_set_transform(Vector2.ZERO)
 
 
+func _flag_at(marker: Dictionary) -> Vector2:
+	var chimney: bool = here.level == 0 and not best.has(Data.sprite_path(int(sprite_of(marker))))
+	return marker.xy + FLAG_AT[here.level] - (CHIMNEY if chimney else Vector2.ZERO)
+
+
 ## Obras en marcha, bandera y defensas de un edificio.
 func _draw_site(view: Control, marker: Dictionary, building: int) -> void:
 	if not here.has(building):
@@ -1487,7 +1586,7 @@ func _draw_site(view: Control, marker: Dictionary, building: int) -> void:
 			view.draw_texture(_icon(SITES[building]), marker.xy + Vector2(16, 16))
 		return
 	if building == Sim.TOWER and here.owner != Sim.NONE:
-		view.draw_texture(object_texture(FLAG + int(time * 6) % 4, LINES[here.owner]), marker.xy + Vector2(22, 2))
+		view.draw_texture(object_texture(FLAG + int(time * 6) % 4, LINES[here.owner]), _flag_at(marker))
 	for slot in Sim.SLOTS[building]:
 		var level: int = here.defences[building][slot]
 		if level >= 0:

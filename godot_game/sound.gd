@@ -26,11 +26,13 @@ var _streams := {}
 var _fade: Tween
 
 
-func _init(data: RefCounted) -> void:
+## `best`: carpeta con los sonidos que sustituyen a los de out/audio, con sus mismos nombres (sistemas/juego.py).
+func _init(data: RefCounted, best: String) -> void:
 	_root = data.root
 	for kind in KINDS:
 		for entry in data.json["audio/audio"][kind]:
-			_files[kind][int(entry[KINDS[kind]])] = _root.path_join("audio/" + entry.file)
+			var better := best.path_join("audio/" + entry.file)
+			_files[kind][int(entry[KINDS[kind]])] = better if FileAccess.file_exists(better + ".wav") else _root.path_join("audio/" + entry.file)
 	for player in [song, effect, sampled]:
 		add_child(player)
 	for id in _files.songs:   # la de la partida tarda un tercio de segundo en leerse
@@ -130,7 +132,9 @@ func stream(kind: String, id: int) -> AudioStreamWAV:
 			bytes.append(0)
 			bytes.encode_u32(4, bytes.size() - 8)
 		var wav: AudioStreamWAV = AudioStreamWAV.load_from_buffer(bytes) if bytes else null
-		if wav and kind == "songs":   # el punto de repetición exacto está en la cabecera del VGM, en muestras a 44100
+		if not path.begins_with(_root + "/"):   # los sustitutos ya traen su repetición
+			pass
+		elif wav and kind == "songs":   # el punto de repetición exacto está en la cabecera del VGM, en muestras a 44100
 			var header := FileAccess.open(path + ".vgm", FileAccess.READ)
 			header.seek(0x18)
 			var end := header.get_32()

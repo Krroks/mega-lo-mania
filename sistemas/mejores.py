@@ -15,11 +15,12 @@ CHOICE = [
     ("graficos/juego", "Gráficos de la partida: DOS con VGA",
      "Es la única versión con dibujos nuevos para 256 colores: edificios con una paleta por época, terreno con 16 tonos en vez "
      "de 4, paisaje, caras, aviones, misiles y cráteres. Los soldados y los iconos son los mismos de 16 colores que en Amiga. "
-     "Mega Drive usa los dibujos de Amiga con las paletas de su consola; sus edificios sí traen la sombra pintada y los de VGA no. "
+     "Mega Drive usa los dibujos de Amiga con las paletas de su consola; la sombra de los edificios de VGA es negra, como el fondo de la hoja. "
      "Cada hoja lleva varias paletas: `iconos_y_caras_mcons` y `soldados_mrmies` para iconos y soldados, `_cara1` a `_cara4` para "
-     "cada retrato y `_equipo1` a `_equipo4` para los aviones y misiles de cada bando.", {
+     "cada retrato, `_equipo1` a `_equipo4` para los aviones y misiles de cada bando y `accidentes_meatures_bordes` para los bordes "
+     "del sector.", {
          "edificios": f"{DOS}/MUILDS.png", "soldados": f"{DOS}/MRMIES*.png", "iconos_y_caras": f"{DOS}/MCONS*.png",
-         "islas": f"{DOS}/MSLANDS.png", "accidentes": f"{DOS}/MEATURES.png", "mapas": f"{DOS}/MMALLMAP*.png",
+         "islas": f"{DOS}/MSLANDS.png", "accidentes": f"{DOS}/MEATURES*.png", "mapas": f"{DOS}/MMALLMAP*.png",
          "terreno": f"{DOS}/MTSLABS*.png", "marcos": f"{DOS}/MORDER.png"}),
     ("graficos/pantallas", "Pantallas, introducción y créditos: DOS con VGA",
      "Hasta 227 colores a 320 puntos de ancho, frente a los 32 de Amiga. Textos en inglés; en dos/ están en francés y alemán.", {
